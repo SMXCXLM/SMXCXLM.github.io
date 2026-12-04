@@ -35,8 +35,11 @@ function renderNav() {
   ];
   $('#side-nav').innerHTML = items.map(([code, name, icon]) =>
     `<a href="javascript:;" data-mod="${code}" class="${state.module === code ? 'active' : ''}"><span class="icon">${icon}</span>${name}</a>`).join('');
-  document.querySelectorAll('#side-nav a').forEach((a) => a.addEventListener('click', () => switchModule(a.dataset.mod)));
+  document.querySelectorAll('#side-nav a').forEach((a) => a.addEventListener('click', () => { switchModule(a.dataset.mod); closeSidebar(); }));
 }
+
+function openSidebar() { $('.sidebar').classList.add('open'); $('#scrim').classList.add('show'); }
+function closeSidebar() { $('.sidebar').classList.remove('open'); $('#scrim').classList.remove('show'); }
 
 function switchModule(code) {
   state.module = code;
@@ -333,9 +336,12 @@ $('#login-form').addEventListener('submit', async (e) => {
 
 $('#logout').addEventListener('click', async () => {
   try { await api('/api/auth/logout', { method: 'POST' }); } catch {}
-  state.token = ''; localStorage.removeItem('siyu_token'); showLogin();
+  state.token = ''; localStorage.removeItem('siyu_token'); closeSidebar(); showLogin();
 });
-$('#menu-toggle').addEventListener('click', () => $('.sidebar').classList.toggle('open'));
+$('#menu-toggle').addEventListener('click', () => {
+  if ($('.sidebar').classList.contains('open')) closeSidebar(); else openSidebar();
+});
+$('#scrim').addEventListener('click', closeSidebar);
 
 bindAI();
 if (state.token) {
