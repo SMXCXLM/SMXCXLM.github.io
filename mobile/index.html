@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>思雨移动工作台</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f4f6f5; color: #1f2d2a; min-height: 100vh; }
+    .hero { background: linear-gradient(135deg, #164339, #1f5c4d); color: #fff; padding: 56px 24px 40px; text-align: center; }
+    .hero .mark { width: 60px; height: 60px; margin: 0 auto 14px; border-radius: 18px; background: #e8a33d; color: #164339; font-size: 28px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+    .hero h1 { font-size: 20px; margin-bottom: 6px; }
+    .hero p { opacity: .85; font-size: 13px; }
+    .grid { padding: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .item { background: #fff; border: 1px solid #e3e9e7; border-radius: 14px; padding: 18px; text-align: center; }
+    .item .icon { font-size: 24px; margin-bottom: 8px; }
+    .item .name { font-size: 14px; font-weight: 600; }
+    footer { text-align: center; color: #6b7c78; font-size: 12px; padding: 20px; }
+  </style>
+</head>
+<body>
+  <div class="hero">
+    <div class="mark">思</div>
+    <h1>思雨移动工作台</h1>
+    <p>石门思雨食品有限公司 · 企业数字化办公平台</p>
+  </div>
+  <div class="grid">
+    <div class="item"><div class="icon">▦</div><div class="name">经营工作台</div></div>
+    <div class="item"><div class="icon">✆</div><div class="name">企业即时通</div></div>
+    <div class="item"><div class="icon">✉</div><div class="name">企业邮箱</div></div>
+    <div class="item"><div class="icon">✎</div><div class="name">OA 审批</div></div>
+    <div class="item"><div class="icon">▤</div><div class="name">连锁门店</div></div>
+    <div class="item"><div class="icon">▧</div><div class="name">库存进销存</div></div>
+  </div>
+  <footer>© 2026 石门思雨食品有限公司 版权所有</footer>
+  <script>
+    // 原生打包时由 Capacitor 容器加载；联调环境自动跳转后端响应式网页端
+    if (!window.Capacitor) {
+      fetch('/api/platform/info').catch(() => {
+        setTimeout(() => { if (!location.pathname.endsWith('index.html')) location.replace('/index.html'); }, 300);
+      });
+    }
+  </script>
+</body>
+</html>

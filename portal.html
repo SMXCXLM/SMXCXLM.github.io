@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>石门思雨食品有限公司 · 官方主页</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif; color: #1f2d2a; background: #f4f6f5; }
+    a { color: inherit; text-decoration: none; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+    header.site { background: #164339; color: #fff; }
+    .nav { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+    .nav .logo { font-weight: 700; font-size: 18px; }
+    .nav ul { display: flex; gap: 22px; list-style: none; }
+    .hero { background: linear-gradient(135deg, #164339, #1f5c4d 60%, #2e7d68); color: #fff; padding: 72px 0; }
+    .hero h1 { font-size: 34px; margin-bottom: 14px; }
+    .hero p { opacity: .85; font-size: 16px; line-height: 1.8; max-width: 640px; }
+    .hero .btn { display: inline-block; margin-top: 24px; background: #e8a33d; color: #164339; padding: 11px 22px; border-radius: 10px; font-weight: 600; }
+    section { padding: 52px 0; }
+    h2 { font-size: 24px; margin-bottom: 22px; }
+    .about { background: #fff; }
+    .about p { line-height: 1.9; color: #44544f; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+    .card { background: #fff; border: 1px solid #e3e9e7; border-radius: 14px; padding: 22px; }
+    .card h3 { margin-bottom: 10px; font-size: 16px; }
+    .card p { color: #6b7c78; line-height: 1.7; font-size: 13px; }
+    .news-item { background: #fff; border: 1px solid #e3e9e7; border-radius: 14px; padding: 20px; margin-bottom: 14px; }
+    .news-item .tag { display: inline-block; background: #fdf3e2; color: #b97916; font-size: 12px; padding: 2px 10px; border-radius: 999px; margin-bottom: 8px; }
+    .news-item h3 { margin-bottom: 6px; }
+    .news-item p { color: #6b7c78; font-size: 13px; line-height: 1.7; }
+    .contact { background: #164339; color: #fff; }
+    .contact .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 18px; }
+    .contact .item { opacity: .9; line-height: 1.8; }
+    footer.site { background: #0f2e27; color: rgba(255,255,255,.6); text-align: center; padding: 20px; font-size: 12px; }
+    @media (max-width: 700px) { .nav ul { display: none; } .hero h1 { font-size: 26px; } }
+  </style>
+</head>
+<body>
+  <header class="site">
+    <div class="wrap nav">
+      <div class="logo">思雨食品</div>
+      <ul>
+        <li><a href="#about">关于我们</a></li>
+        <li><a href="#products">产品服务</a></li>
+        <li><a href="#news">新闻动态</a></li>
+        <li><a href="#contact">联系我们</a></li>
+      </ul>
+    </div>
+  </header>
+
+  <div class="hero">
+    <div class="wrap">
+      <h1 id="hero-title">石门思雨食品有限公司</h1>
+      <p id="hero-slogan">匠心食品 · 数字思雨</p>
+      <p id="hero-intro"></p>
+      <a class="btn" href="/index.html">进入办公平台</a>
+    </div>
+  </div>
+
+  <section class="about" id="about">
+    <div class="wrap">
+      <h2>关于我们</h2>
+      <p id="portal-intro"></p>
+      <p id="portal-history" style="margin-top:14px"></p>
+    </div>
+  </section>
+
+  <section id="products">
+    <div class="wrap">
+      <h2>产品与连锁网络</h2>
+      <div class="cards">
+        <div class="card"><h3>果业礼盒</h3><p>石门柑橘等时令鲜果礼盒，产地直采，礼盒包装。</p></div>
+        <div class="card"><h3>糕点腊味</h3><p>手工麻花、腊味组合装等传统风味食品。</p></div>
+        <div class="card"><h3>干货粮油</h3><p>米粉干、红薯粉条、菜籽油、野山菌等家常干货。</p></div>
+        <div class="card"><h3>20 家连锁超市</h3><p>门店覆盖石门县各乡镇街道，统一采购、统一配送、统一库存管理。</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="news">
+    <div class="wrap">
+      <h2>新闻动态</h2>
+      <div id="news-list"></div>
+    </div>
+  </section>
+
+  <section class="contact" id="contact">
+    <div class="wrap">
+      <h2>联系我们</h2>
+      <div class="grid">
+        <div class="item">地址：<span id="c-address"></span></div>
+        <div class="item">电话：<span id="c-phone"></span></div>
+        <div class="item">邮箱：<span id="c-email"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="site">© 2026 石门思雨食品有限公司 版权所有</footer>
+
+  <script>
+    async function loadInfo() {
+      try {
+        const res = await fetch('/api/portal/info');
+        const json = await res.json();
+        const d = json.data || {};
+        document.getElementById('hero-slogan').textContent = d.slogan || '';
+        document.getElementById('hero-intro').textContent = d.intro || '';
+        document.getElementById('portal-intro').textContent = d.intro || '';
+        document.getElementById('portal-history').textContent = d.history || '';
+        document.getElementById('c-address').textContent = d.address || '';
+        document.getElementById('c-phone').textContent = d.phone || '';
+        document.getElementById('c-email').textContent = d.email || '';
+      } catch (e) { /* 离线展示默认内容 */ }
+    }
+    async function loadNews() {
+      try {
+        const res = await fetch('/api/portal/news');
+        const json = await res.json();
+        const list = document.getElementById('news-list');
+        list.innerHTML = (json.data || []).map((n) => `
+          <div class="news-item">
+            <span class="tag">${n.category || '公司动态'}</span>
+            <h3>${n.title}</h3>
+            <p>${n.summary || ''}</p>
+          </div>`).join('');
+      } catch (e) { document.getElementById('news-list').innerHTML = '<p>暂无动态</p>'; }
+    }
+    loadInfo(); loadNews();
+  </script>
+</body>
+</html>

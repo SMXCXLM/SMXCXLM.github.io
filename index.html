@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>思雨食品 · 企业数字化办公平台</title>
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <!-- 登录视图 -->
+  <div id="login-view" class="login-wrap">
+    <div class="login-card">
+      <div class="brand-mark">思</div>
+      <h1>石门思雨食品有限公司</h1>
+      <p class="brand-sub">企业数字化办公平台 · 静态演示站</p>
+      <form id="login-form" class="login-form">
+        <label>账号
+          <input type="text" id="login-user" autocomplete="username" placeholder="请输入账号" />
+        </label>
+        <label>密码
+          <input type="password" id="login-pass" autocomplete="current-password" placeholder="请输入密码" />
+        </label>
+        <button type="submit" class="btn primary block">登 录</button>
+        <p id="login-msg" class="form-msg"></p>
+      </form>
+      <p class="login-copy">演示账号 admin / admin123　|　© 2026 石门思雨食品有限公司 版权所有</p>
+    </div>
+  </div>
+
+  <!-- 主框架 -->
+  <div id="app-view" class="app hidden">
+    <aside class="sidebar">
+      <div class="side-brand">
+        <span class="brand-mark small">思</span>
+        <div>
+          <div class="side-title">思雨食品</div>
+          <div class="side-sub">数字化办公平台</div>
+        </div>
+      </div>
+      <nav id="side-nav" class="side-nav"></nav>
+      <div class="side-footer">© 2026 石门思雨食品有限公司</div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button id="menu-toggle" class="icon-btn" title="菜单">☰</button>
+        <div id="page-title" class="page-title">经营工作台</div>
+        <div class="top-right">
+          <button id="ai-open" class="btn ghost">智能助手</button>
+          <span id="user-name" class="user-name"></span>
+          <button id="logout" class="btn ghost">退出</button>
+        </div>
+      </header>
+      <section id="content" class="content"></section>
+      <footer class="app-footer">石门思雨食品有限公司 · 企业数字化办公平台　|　© 2026 石门思雨食品有限公司 版权所有</footer>
+    </main>
+
+    <!-- 智能助手抽屉 -->
+    <div id="ai-drawer" class="ai-drawer hidden">
+      <div class="ai-head">
+        <span>思雨智能助手</span>
+        <button id="ai-close" class="icon-btn">×</button>
+      </div>
+      <div id="ai-messages" class="ai-messages"></div>
+      <form id="ai-form" class="ai-input">
+        <input id="ai-text" placeholder="询问门店、库存、审批、邮件…" autocomplete="off" />
+        <button type="submit" class="btn primary">发送</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/mock-data.js"></script>
+  <script src="js/static-api.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
