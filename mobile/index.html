@@ -12,9 +12,11 @@
     .hero h1 { font-size: 20px; margin-bottom: 6px; }
     .hero p { opacity: .85; font-size: 13px; }
     .grid { padding: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-    .item { background: #fff; border: 1px solid #e3e9e7; border-radius: 14px; padding: 18px; text-align: center; }
+    .item { display: block; background: #fff; border: 1px solid #e3e9e7; border-radius: 14px; padding: 22px 18px; text-align: center; text-decoration: none; color: inherit; }
+    .item:active { background: #f1f5f4; }
     .item .icon { font-size: 24px; margin-bottom: 8px; }
     .item .name { font-size: 14px; font-weight: 600; }
+    .more { display: block; margin: 0 24px; text-align: center; text-decoration: none; color: #1f5c4d; font-size: 13px; padding: 12px; border: 1px dashed #c8d6d1; border-radius: 12px; }
     footer { text-align: center; color: #6b7c78; font-size: 12px; padding: 20px; }
   </style>
 </head>
@@ -25,21 +27,14 @@
     <p>石门思雨食品有限公司 · 企业数字化办公平台</p>
   </div>
   <div class="grid">
-    <div class="item"><div class="icon">▦</div><div class="name">经营工作台</div></div>
-    <div class="item"><div class="icon">✆</div><div class="name">企业即时通</div></div>
-    <div class="item"><div class="icon">✉</div><div class="name">企业邮箱</div></div>
-    <div class="item"><div class="icon">✎</div><div class="name">OA 审批</div></div>
-    <div class="item"><div class="icon">▤</div><div class="name">连锁门店</div></div>
-    <div class="item"><div class="icon">▧</div><div class="name">库存进销存</div></div>
+    <a class="item" href="/index.html#dashboard"><div class="icon">▦</div><div class="name">经营工作台</div></a>
+    <a class="item" href="/index.html#im"><div class="icon">✆</div><div class="name">企业即时通</div></a>
+    <a class="item" href="/index.html#mail"><div class="icon">✉</div><div class="name">企业邮箱</div></a>
+    <a class="item" href="/index.html#oa"><div class="icon">✎</div><div class="name">OA 审批</div></a>
+    <a class="item" href="/index.html#stores"><div class="icon">▤</div><div class="name">连锁门店</div></a>
+    <a class="item" href="/index.html#inventory"><div class="icon">▧</div><div class="name">库存进销存</div></a>
   </div>
+  <a class="more" href="/index.html">进入完整平台 →</a>
   <footer>© 2026 石门思雨食品有限公司 版权所有</footer>
-  <script>
-    // 原生打包时由 Capacitor 容器加载；联调环境自动跳转后端响应式网页端
-    if (!window.Capacitor) {
-      fetch('/api/platform/info').catch(() => {
-        setTimeout(() => { if (!location.pathname.endsWith('index.html')) location.replace('/index.html'); }, 300);
-      });
-    }
-  </script>
 </body>
 </html>

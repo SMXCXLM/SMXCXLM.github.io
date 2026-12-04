@@ -1,6 +1,8 @@
 /* 思雨食品 · 数字化办公平台 前端逻辑（原生 JS，零依赖） */
 const $ = (s) => document.querySelector(s);
 const state = { token: localStorage.getItem('siyu_token') || '', user: null, module: 'dashboard', imChannel: 1, mailFolder: 'inbox', oaTab: 'approvals' };
+const MODULE_CODES = ['portal', 'dashboard', 'im', 'mail', 'oa', 'culture', 'stores', 'products', 'purchase', 'sales', 'inventory', 'platform'];
+const validModule = (c) => MODULE_CODES.includes(c) ? c : '';
 
 async function api(path, options = {}) {
   const opt = { method: options.method || 'GET', headers: { 'Content-Type': 'application/json' }, ...options };
@@ -43,6 +45,7 @@ function closeSidebar() { $('.sidebar').classList.remove('open'); $('#scrim').cl
 
 function switchModule(code) {
   state.module = code;
+  if (location.hash !== '#' + code) history.replaceState(null, '', '#' + code);
   document.querySelectorAll('#side-nav a').forEach((a) => a.classList.toggle('active', a.dataset.mod === code));
   const titles = { portal: '公司主页', dashboard: '经营工作台', im: '企业即时通', mail: '企业邮箱', oa: 'OA 智能办公', culture: '企业文化', stores: '连锁门店（20 家超市）', products: '商品档案', purchase: '采购管理', sales: '销售管理', inventory: '库存管理', platform: '平台管理' };
   $('#page-title').textContent = titles[code] || '经营工作台';
@@ -344,6 +347,12 @@ $('#menu-toggle').addEventListener('click', () => {
 $('#scrim').addEventListener('click', closeSidebar);
 
 bindAI();
+const initMod = validModule(location.hash.slice(1));
+if (initMod) state.module = initMod;
+window.addEventListener('hashchange', () => {
+  const m = validModule(location.hash.slice(1));
+  if (m && m !== state.module) switchModule(m);
+});
 if (state.token) {
   api('/api/auth/me').then((u) => { state.user = u; $('#user-name').textContent = u.name; showApp(); }).catch(showLogin);
 } else { showLogin(); }
