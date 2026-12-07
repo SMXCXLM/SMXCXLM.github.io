@@ -1,358 +1,497 @@
-/* 思雨食品 · 数字化办公平台 前端逻辑（原生 JS，零依赖） */
-const $ = (s) => document.querySelector(s);
-const state = { token: localStorage.getItem('siyu_token') || '', user: null, module: 'dashboard', imChannel: 1, mailFolder: 'inbox', oaTab: 'approvals' };
-const MODULE_CODES = ['portal', 'dashboard', 'im', 'mail', 'oa', 'culture', 'stores', 'products', 'purchase', 'sales', 'inventory', 'platform'];
-const validModule = (c) => MODULE_CODES.includes(c) ? c : '';
+/* 创薪联盟音乐 · 前端逻辑 */
+(() => {
+  'use strict';
 
-async function api(path, options = {}) {
-  const opt = { method: options.method || 'GET', headers: { 'Content-Type': 'application/json' }, ...options };
-  if (state.token) opt.headers.Authorization = `Bearer ${state.token}`;
-  const resp = await fetch(path, opt);
-  const json = await resp.json().catch(() => ({ code: 500, message: '响应解析失败' }));
-  if (resp.status === 401) { state.token = ''; localStorage.removeItem('siyu_token'); showLogin(); throw new Error('未登录'); }
-  if (json.code !== 200) throw new Error(json.message || '请求失败');
-  return json.data;
-}
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const state = {
+    sources: [],
+    selected: new Set(),
+    songs: [],
+    queue: [],
+    index: -1,
+    favorites: [],
+    favKeys: new Set(),
+    current: null,
+    dragging: false,
+    lastSearch: null,
+  };
 
-/* ---------- 登录 / 框架 ---------- */
-function showLogin() {
-  $('#login-view').classList.remove('hidden');
-  $('#app-view').classList.add('hidden');
-}
-function showApp() {
-  $('#login-view').classList.add('hidden');
-  $('#app-view').classList.remove('hidden');
-  renderNav();
-  switchModule(state.module);
-}
+  const API_BASE = (window.CXM_CONFIG && window.CXM_CONFIG.apiBase) || '';
+  const DEMO = !!(window.CXM_DEMO || (window.CXM_CONFIG && window.CXM_CONFIG.demo));
+  const audio = $('#audio');
+  const listEl = $('#songList');
+  const emptyEl = $('#emptyState');
+  const headEl = $('#resultHead');
 
-function renderNav() {
-  const items = [
-    ['portal', '公司主页', '⌂'], ['dashboard', '经营工作台', '▦'], ['im', '企业即时通', '✆'],
-    ['mail', '企业邮箱', '✉'], ['oa', 'OA 智能办公', '✎'], ['culture', '企业文化', '♥'],
-    ['stores', '连锁门店', '▤'], ['products', '商品档案', '▥'], ['purchase', '采购管理', '☷'],
-    ['sales', '销售管理', '☰'], ['inventory', '库存管理', '▧'], ['platform', '平台管理', '⚿']
-  ];
-  $('#side-nav').innerHTML = items.map(([code, name, icon]) =>
-    `<a href="javascript:;" data-mod="${code}" class="${state.module === code ? 'active' : ''}"><span class="icon">${icon}</span>${name}</a>`).join('');
-  document.querySelectorAll('#side-nav a').forEach((a) => a.addEventListener('click', () => { switchModule(a.dataset.mod); closeSidebar(); }));
-}
+  const HOT = window.CXM_HOT || ['周杰伦', '起风了', '孤勇者', '五月天', '告白气球', '夜曲', '平凡之路', '粤语老歌', '纯音乐 钢琴', '许嵩'];
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
 
-function openSidebar() { $('.sidebar').classList.add('open'); $('#scrim').classList.add('show'); }
-function closeSidebar() { $('.sidebar').classList.remove('open'); $('#scrim').classList.remove('show'); }
+  const fmtTime = (sec) => {
+    if (!sec || !isFinite(sec)) return '00:00';
+    const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  };
 
-function switchModule(code) {
-  state.module = code;
-  if (location.hash !== '#' + code) history.replaceState(null, '', '#' + code);
-  document.querySelectorAll('#side-nav a').forEach((a) => a.classList.toggle('active', a.dataset.mod === code));
-  const titles = { portal: '公司主页', dashboard: '经营工作台', im: '企业即时通', mail: '企业邮箱', oa: 'OA 智能办公', culture: '企业文化', stores: '连锁门店（20 家超市）', products: '商品档案', purchase: '采购管理', sales: '销售管理', inventory: '库存管理', platform: '平台管理' };
-  $('#page-title').textContent = titles[code] || '经营工作台';
-  const renderers = { portal: renderPortal, dashboard: renderDashboard, im: renderIM, mail: renderMail, oa: renderOA, culture: renderCulture, stores: renderStores, products: renderProducts, purchase: renderPurchase, sales: renderSales, inventory: renderInventory, platform: renderPlatform };
-  (renderers[code] || renderDashboard)();
-}
+  let toastTimer = 0;
+  function toast(msg, isErr = false) {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.classList.toggle('err', isErr);
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  }
 
-/* ---------- 各模块渲染 ---------- */
-async function renderDashboard() {
-  const c = $('#content');
-  c.innerHTML = '<div class="cards"><div class="stat-card">加载中…</div></div>';
-  const s = await api('/api/stats/overview');
-  c.innerHTML = `
-    <div class="cards">
-      <div class="stat-card"><div class="label">连锁门店</div><div class="num">${s.stores}</div></div>
-      <div class="stat-card"><div class="label">在售商品</div><div class="num">${s.products}</div></div>
-      <div class="stat-card"><div class="label">待审批</div><div class="num">${s.pending}</div></div>
-      <div class="stat-card"><div class="label">未读邮件</div><div class="num">${s.unread}</div></div>
-      <div class="stat-card"><div class="label">销售总额（元）</div><div class="num">${Number(s.salesAmt).toLocaleString()}</div></div>
-      <div class="stat-card"><div class="label">采购总额（元）</div><div class="num">${Number(s.purchaseAmt).toLocaleString()}</div></div>
-    </div>
-    <div class="grid-2">
-      <div class="panel"><h3>低库存预警</h3><div class="table-wrap">${lowStockTable(s.lowStock)}</div></div>
-      <div class="panel"><h3>门店销售排行</h3><div class="table-wrap">${byStoreTable(s.byStore)}</div></div>
-    </div>`;
-}
+  async function api(path, options) {
+    if (DEMO && window.CXM_STATIC_API) return window.CXM_STATIC_API.request(path, options);
+    const resp = await fetch(API_BASE + path, Object.assign({ headers: { 'Content-Type': 'application/json' } }, options));
+    let data = null;
+    try { data = await resp.json(); } catch (e) { /* ignore */ }
+    if (!resp.ok || !data || data.ok === false) {
+      throw new Error((data && data.error) || `请求失败（${resp.status}）`);
+    }
+    return data;
+  }
 
-function lowStockTable(rows) {
-  if (!rows.length) return '<p class="form-msg">暂无低库存商品</p>';
-  return `<table class="tbl"><thead><tr><th>编码</th><th>商品</th><th>库存</th><th>安全库存</th></tr></thead><tbody>
-    ${rows.map((r) => `<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td>${r.stock}</td><td>${r.safety}</td></tr>`).join('')}</tbody></table>`;
-}
-function byStoreTable(rows) {
-  return `<table class="tbl"><thead><tr><th>门店</th><th>销售额（元）</th></tr></thead><tbody>
-    ${rows.map((r) => `<tr><td>${esc(r.name)}</td><td>${Number(r.amt).toLocaleString()}</td></tr>`).join('')}</tbody></table>`;
-}
+  /* ---------------- 服务状态 & 音源 ---------------- */
+  async function boot() {
+    try {
+      const data = await api('/api/status');
+      const dot = $('#serverState .dot');
+      dot.classList.add('ok');
+      $('#serverState span').textContent = `musicdl ${data.musicdl} · 在线`;
+      state.sources = data.sources;
+      renderChips();
+      renderFavorites(await api('/api/favorites'));
+      state.recent = data.recent || [];
+      renderRecent();
+      if (!data.musicdl_ok) toast('后端未安装 musicdl，搜索不可用', true);
+    } catch (err) {
+      const dot = $('#serverState .dot');
+      dot.classList.add('err');
+      $('#serverState span').textContent = '服务未响应';
+      toast('无法连接后端服务：' + err.message, true);
+      state.sources = [
+        { key: 'kuwo', name: '酷我音乐', color: '#ffb400', default: true },
+        { key: 'qq', name: 'QQ音乐', color: '#31c27c', default: true },
+        { key: 'kugou', name: '酷狗音乐', color: '#2b7cff', default: true },
+        { key: 'migu', name: '咪咕音乐', color: '#ff5b5b', default: true },
+      ];
+      renderChips();
+    }
+    renderHot();
+    restoreVolume();
 
-/* ---- 即时通 ---- */
-async function renderIM() {
-  const c = $('#content');
-  c.innerHTML = `<div class="im-layout">
-    <div class="im-channels" id="im-channels"></div>
-    <div class="im-chat">
-      <div id="im-messages" class="im-messages"></div>
-      <form id="im-form" class="im-input"><input id="im-text" placeholder="输入消息…" autocomplete="off" /><button class="btn primary" type="submit">发送</button></form>
-    </div></div>`;
-  const channels = await api('/api/im/channels');
-  $('#im-channels').innerHTML = channels.map((ch) =>
-    `<div class="im-channel ${ch.id === state.imChannel ? 'active' : ''}" data-id="${ch.id}">${esc(ch.name)}</div>`).join('');
-  document.querySelectorAll('.im-channel').forEach((el) => el.addEventListener('click', () => { state.imChannel = Number(el.dataset.id); renderIM(); }));
-  await loadIMMessages();
-  $('#im-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const text = $('#im-text').value.trim();
-    if (!text) return;
-    await api(`/api/im/channels/${state.imChannel}/messages`, { method: 'POST', body: JSON.stringify({ content: text }) });
-    $('#im-text').value = '';
-    loadIMMessages();
-  });
-}
-async function loadIMMessages() {
-  const msgs = await api(`/api/im/channels/${state.imChannel}/messages`);
-  $('#im-messages').innerHTML = msgs.map((m) =>
-    `<div class="msg"><div class="sender">${esc(m.sender)} · ${esc(m.created_at)}</div><div class="bubble">${esc(m.content)}</div></div>`).join('');
-  $('#im-messages').scrollTop = $('#im-messages').scrollHeight;
-}
+    const fromUrl = new URLSearchParams(location.search).get('q');
+    if (fromUrl) {
+      $('#searchInput').value = fromUrl;
+      doSearch(fromUrl);
+    }
+  }
 
-/* ---- 邮箱 ---- */
-async function renderMail() {
-  const c = $('#content');
-  c.innerHTML = `
-    <div class="mail-tabs">
-      <button class="tab ${state.mailFolder === 'inbox' ? 'active' : ''}" data-f="inbox">收件箱</button>
-      <button class="tab ${state.mailFolder === 'sent' ? 'active' : ''}" data-f="sent">已发送</button>
-      <button class="tab ${state.mailFolder === 'draft' ? 'active' : ''}" data-f="draft">草稿</button>
-    </div>
-    <div id="mail-list"></div>
-    <div class="panel"><h3>写邮件</h3>
-      <form id="mail-form">
-        <div class="field"><label>收件人</label><input id="m-to" placeholder="name@siyufood.local" /></div>
-        <div class="field"><label>主题</label><input id="m-subject" placeholder="邮件主题" /></div>
-        <div class="field"><label>正文</label><textarea id="m-body" rows="4"></textarea></div>
-        <button class="btn primary" type="submit">发送</button>
-      </form>
-    </div>`;
-  document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => { state.mailFolder = b.dataset.f; renderMail(); }));
-  await loadMails();
-  $('#mail-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    await api('/api/mails', { method: 'POST', body: JSON.stringify({ receiver: $('#m-to').value, subject: $('#m-subject').value, body: $('#m-body').value }) });
-    renderMail();
-  });
-}
-async function loadMails() {
-  const mails = await api(`/api/mails?folder=${state.mailFolder}`);
-  $('#mail-list').innerHTML = mails.length ? mails.map((m) => `
-    <div class="mail-item">
-      <div class="subject">${esc(m.subject)}</div>
-      <div class="meta">发件人：${esc(m.sender)}　时间：${esc(m.created_at)}　${m.is_read ? '' : '<span class="badge warn">未读</span>'}</div>
-      <div>${esc(m.body)}</div>
-    </div>`).join('') : '<p class="form-msg">暂无邮件</p>';
-}
+  function renderChips() {
+    const box = $('#sourceChips');
+    box.innerHTML = '';
+    const saved = localStorage.getItem('cxm:sources');
+    state.sources.forEach((s) => {
+      const on = saved ? JSON.parse(saved).includes(s.key) : s.default;
+      if (on) state.selected.add(s.key);
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'chip' + (on ? ' on' : '');
+      el.style.setProperty('--c', s.color);
+      el.dataset.key = s.key;
+      el.innerHTML = `<i></i>${esc(s.name)}`;
+      el.addEventListener('click', () => {
+        if (state.selected.has(s.key)) {
+          if (state.selected.size === 1) return toast('至少保留一个音源');
+          state.selected.delete(s.key);
+          el.classList.remove('on');
+        } else {
+          state.selected.add(s.key);
+          el.classList.add('on');
+        }
+        localStorage.setItem('cxm:sources', JSON.stringify([...state.selected]));
+      });
+      box.appendChild(el);
+    });
+  }
 
-/* ---- OA ---- */
-async function renderOA() {
-  const c = $('#content');
-  c.innerHTML = `
-    <div class="tabs">
-      <button class="tab ${state.oaTab === 'approvals' ? 'active' : ''}" data-t="approvals">审批</button>
-      <button class="tab ${state.oaTab === 'announcements' ? 'active' : ''}" data-t="announcements">公告</button>
-      <button class="tab ${state.oaTab === 'schedules' ? 'active' : ''}" data-t="schedules">日程</button>
-      <button class="tab ${state.oaTab === 'attendance' ? 'active' : ''}" data-t="attendance">考勤</button>
-    </div>
-    <div id="oa-body"></div>`;
-  document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => { state.oaTab = b.dataset.t; renderOA(); }));
-  if (state.oaTab === 'approvals') renderApprovals();
-  else if (state.oaTab === 'announcements') renderAnnouncements();
-  else if (state.oaTab === 'schedules') renderSchedules();
-  else renderAttendance();
-}
+  function renderHot() {
+    const box = $('#hotChips');
+    box.innerHTML = '';
+    HOT.forEach((w) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'hot-chip';
+      b.textContent = w;
+      b.addEventListener('click', () => {
+        $('#searchInput').value = w;
+        doSearch(w);
+      });
+      box.appendChild(b);
+    });
+  }
 
-async function renderApprovals() {
-  const rows = await api('/api/oa/approvals');
-  const badge = { pending: 'warn', approved: 'ok', rejected: 'err' };
-  $('#oa-body').innerHTML = `
-    <div class="panel"><h3>提交审批</h3>
-      <form id="ap-form">
-        <div class="form-row">
-          <div class="field"><label>类型</label><select id="ap-type"><option>采购申请</option><option>费用报销</option><option>请假申请</option><option>其他</option></select></div>
-          <div class="field"><label>金额（元）</label><input id="ap-amount" type="number" value="0" /></div>
+  /* ---------------- 搜索 ---------------- */
+  let searching = false;
+
+  async function doSearch(keyword) {
+    const q = (keyword || $('#searchInput').value || '').trim();
+    if (!q) return toast('请输入歌名或歌手');
+    if (searching) return;
+    if (!state.selected.size) return toast('请先选择至少一个音源');
+
+    searching = true;
+    emptyEl.hidden = true;
+    headEl.hidden = true;
+    listEl.innerHTML = `<div class="empty"><div class="empty-logo"></div><h3>正在检索「${esc(q)}」…</h3><p>并发请求 ${state.selected.size} 个音源，通常 2 秒内返回。</p></div>`;
+    try {
+      const data = await api(`/api/search?q=${encodeURIComponent(q)}&sources=${[...state.selected].join(',')}&size=10`);
+      state.lastSearch = { q, elapsed: data.elapsed, hits: data.hits };
+      state.songs = [];
+      data.results.forEach((group) => {
+        group.songs.forEach((song) => state.songs.push(Object.assign({ sourceKey: group.key, sourceName: group.name, sourceColor: group.color }, song)));
+      });
+      renderResults(data);
+      loadRecent();
+      if (!state.songs.length) toast('没有找到匹配结果，换个关键词试试', true);
+      const errKeys = Object.keys(data.errors || {});
+      if (errKeys.length) {
+        const names = errKeys.map((k) => (state.sources.find((s) => s.key === k) || {}).name || k).join('、');
+        toast(`${names} 本次未返回结果`, true);
+      }
+    } catch (err) {
+      listEl.innerHTML = `<div class="empty"><h3>检索失败</h3><p>${esc(err.message)}</p></div>`;
+      toast(err.message, true);
+    } finally {
+      searching = false;
+    }
+  }
+
+  function renderResults(data) {
+    headEl.hidden = false;
+    $('#resultTitle').textContent = `「${data.keyword}」的搜索结果`;
+    const errs = data.errors || {};
+    $('#resultMeta').textContent = `共 ${data.hits} 首 · ${data.elapsed}s${data.cached ? ' · 缓存' : ''} · ` +
+      data.results.map((r) => `${r.name} ${r.songs.length}${errs[r.key] ? '（未返回）' : ''}`).join(' / ');
+    $('#playAllBtn').disabled = !state.songs.length;
+    $('#downloadAllBtn').disabled = !state.songs.length;
+
+    listEl.innerHTML = '';
+    if (!state.songs.length) {
+      headEl.hidden = true;
+      emptyEl.hidden = false;
+      return;
+    }
+    state.songs.forEach((song, i) => listEl.appendChild(songRow(song, i)));
+  }
+
+  function songRow(song, i) {
+    const row = document.createElement('article');
+    row.className = 'song';
+    row.dataset.token = song.token;
+    const favKey = song.fav_key || '';
+    const isFav = state.favKeys.has(favKey);
+    row.innerHTML = `
+      <div class="rank">${String(i + 1).padStart(2, '0')}</div>
+      <div class="cover">${song.cover ? `<img loading="lazy" src="${esc(song.cover)}" alt="">` : '♪'}</div>
+      <div class="song-info">
+        <div class="song-title">
+          <strong title="${esc(song.name)}">${esc(song.name)}</strong>
+          <span class="tag-src" style="color:${esc(song.sourceColor)};background:${esc(song.sourceColor)}1f">${esc(song.sourceName)}</span>
         </div>
-        <div class="field"><label>标题</label><input id="ap-title" placeholder="审批标题" /></div>
-        <div class="field"><label>事由明细</label><textarea id="ap-detail" rows="3"></textarea></div>
-        <button class="btn primary" type="submit">提交</button>
-      </form>
-    </div>
-    <div class="panel"><div class="table-wrap"><table class="tbl">
-      <thead><tr><th>单号</th><th>类型</th><th>标题</th><th>申请人</th><th>金额</th><th>状态</th><th>操作</th></tr></thead>
-      <tbody>${rows.map((r) => `<tr>
-        <td>${esc(r.code)}</td><td>${esc(r.type)}</td><td>${esc(r.title)}</td><td>${esc(r.applicant)}</td>
-        <td>${Number(r.amount).toLocaleString()}</td>
-        <td><span class="badge ${badge[r.status] || 'gray'}">${{ pending: '待审批', approved: '已通过', rejected: '已驳回' }[r.status] || r.status}</span></td>
-        <td>${r.status === 'pending' ? `<button class="btn sm primary" data-act="approve" data-id="${r.id}">通过</button> <button class="btn sm danger" data-act="reject" data-id="${r.id}">驳回</button>` : '—'}</td>
-      </tr>`).join('')}</tbody></table></div></div>`;
-  $('#ap-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    await api('/api/oa/approvals', { method: 'POST', body: JSON.stringify({ type: $('#ap-type').value, amount: Number($('#ap-amount').value), title: $('#ap-title').value, detail: $('#ap-detail').value }) });
-    renderApprovals();
+        <div class="song-sub">
+          <span>${esc(song.singers)}</span>
+          ${song.album ? `<span class="album">${esc(song.album)}</span>` : ''}
+          <span class="pill ${song.ext === 'flac' ? 'flac' : ''}">${esc((song.ext || 'audio').toUpperCase())}</span>
+          ${song.size ? `<span class="pill">${esc(song.size)}</span>` : ''}
+          ${song.duration ? `<span class="pill">${esc(song.duration)}</span>` : ''}
+        </div>
+      </div>
+      <div class="song-actions">
+        <button class="icon-btn play" title="播放"><svg viewBox="0 0 24 24"><path d="M8 5l12 7-12 7z"/></svg></button>
+        <button class="icon-btn dl" title="下载"><svg viewBox="0 0 24 24"><path d="M12 3v12M6 11l6 4 6-4M4 20h16"/></svg></button>
+        <button class="icon-btn star ${isFav ? 'on' : ''}" title="收藏"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.2 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg></button>
+      </div>`;
+    const coverImg = row.querySelector('img');
+    if (coverImg) coverImg.addEventListener('error', () => coverImg.remove());
+
+    row.querySelector('.play').addEventListener('click', (e) => {
+      e.stopPropagation();
+      playFromList(i);
+    });
+    row.querySelector('.dl').addEventListener('click', (e) => {
+      e.stopPropagation();
+      download(song);
+    });
+    row.querySelector('.star').addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleFavorite(song, e.currentTarget);
+    });
+    row.addEventListener('dblclick', () => playFromList(i));
+    return row;
+  }
+
+  /* ---------------- 播放器 ---------------- */
+  function playFromList(i) {
+    state.queue = state.songs.slice();
+    playIndex(i);
+  }
+
+  function playIndex(i) {
+    if (i < 0 || i >= state.queue.length) return;
+    state.index = i;
+    const song = state.queue[i];
+    if (DEMO) {
+      toast('演示站使用预置数据，不含音频文件；部署后端后即可试听');
+      return;
+    }
+    state.current = song;
+    audio.src = `${API_BASE}/api/stream?token=${encodeURIComponent(song.token)}`;
+    audio.play().catch((err) => {
+      toast('播放失败：' + (err.message || '音源拒绝访问'), true);
+    });
+
+    $('#nowTitle').textContent = song.name;
+    $('#nowArtist').textContent = `${song.singers} · ${song.sourceName}`;
+    const cover = $('#nowCover');
+    cover.innerHTML = song.cover ? `<img src="${esc(song.cover)}" alt="">` : '♪';
+    const img = cover.querySelector('img');
+    if (img) img.addEventListener('error', () => { cover.innerHTML = '♪'; });
+
+    $$('.song').forEach((el) => el.classList.toggle('playing', el.dataset.token === song.token));
+    setPlayIcon(true);
+    buildQueueLabel();
+  }
+
+  function setPlayIcon(playing) {
+    const icon = $('#playIcon');
+    icon.innerHTML = playing
+      ? '<path d="M8 5h3v14H8zM14 5h3v14h-3z"/>'
+      : '<path d="M8 5l12 7-12 7z"/>';
+    icon.style.stroke = 'none';
+    icon.style.fill = '#04231c';
+  }
+
+  function buildQueueLabel() { /* 预留：队列面板 */ }
+
+  function togglePlay() {
+    if (!audio.src) {
+      if (state.songs.length) playFromList(0);
+      else toast('先搜索一首歌吧');
+      return;
+    }
+    if (audio.paused) audio.play().catch(() => toast('播放失败', true));
+    else audio.pause();
+  }
+
+  function step(delta) {
+    if (!state.queue.length) return;
+    const next = state.index + delta;
+    if (next < 0) playIndex(state.queue.length - 1);
+    else if (next >= state.queue.length) playIndex(0);
+    else playIndex(next);
+  }
+
+  audio.addEventListener('play', () => setPlayIcon(true));
+  audio.addEventListener('pause', () => setPlayIcon(false));
+  audio.addEventListener('waiting', () => $('#loadBar').style.width = '60%');
+  audio.addEventListener('playing', () => { $('#loadBar').style.width = '100%'; setTimeout(() => $('#loadBar').style.width = '0', 300); });
+  audio.addEventListener('loadedmetadata', () => {
+    $('#durTime').textContent = fmtTime(audio.duration);
+    $('#loadBar').style.width = '0';
   });
-  document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', async () => {
-    const act = b.dataset.act;
-    await api(`/api/oa/approvals/${b.dataset.id}/${act}`, { method: 'PUT' });
-    renderApprovals();
-  }));
-}
-
-async function renderAnnouncements() {
-  const rows = await api('/api/oa/announcements');
-  $('#oa-body').innerHTML = `<div class="panel"><div class="table-wrap"><table class="tbl">
-    <thead><tr><th>标题</th><th>分类</th><th>发布人</th><th>时间</th><th>置顶</th></tr></thead>
-    <tbody>${rows.map((r) => `<tr><td>${esc(r.title)}</td><td>${esc(r.category)}</td><td>${esc(r.publisher)}</td><td>${esc(r.created_at)}</td><td>${r.top ? '★' : ''}</td></tr>`).join('')}</tbody>
-  </table></div></div>`;
-}
-
-async function renderSchedules() {
-  const rows = await api('/api/oa/schedules');
-  $('#oa-body').innerHTML = `<div class="panel"><div class="table-wrap"><table class="tbl">
-    <thead><tr><th>日程</th><th>负责人</th><th>开始</th><th>结束</th><th>地点</th></tr></thead>
-    <tbody>${rows.map((r) => `<tr><td>${esc(r.title)}</td><td>${esc(r.owner)}</td><td>${esc(r.start_at)}</td><td>${esc(r.end_at)}</td><td>${esc(r.place)}</td></tr>`).join('')}</tbody>
-  </table></div></div>`;
-}
-
-async function renderAttendance() {
-  const rows = await api('/api/oa/attendance');
-  $('#oa-body').innerHTML = `<div class="panel"><div class="table-wrap"><table class="tbl">
-    <thead><tr><th>员工</th><th>日期</th><th>上班打卡</th><th>下班打卡</th><th>状态</th></tr></thead>
-    <tbody>${rows.map((r) => `<tr><td>${esc(r.emp)}</td><td>${esc(r.day)}</td><td>${esc(r.check_in)}</td><td>${esc(r.check_out)}</td><td><span class="badge ${r.status === '正常' ? 'ok' : 'warn'}">${esc(r.status)}</span></td></tr>`).join('')}</tbody>
-  </table></div></div>`;
-}
-
-/* ---- 企业文化 ---- */
-async function renderCulture() {
-  const rows = await api('/api/culture/articles');
-  $('#content').innerHTML = `<div class="article-grid">${rows.map((a) => `
-    <div class="article-card">
-      <span class="badge gray">${esc(a.kind)}</span>
-      <h4 style="margin-top:10px">${esc(a.title)}</h4>
-      <div class="summary">${esc(a.summary)}</div>
-      <div class="meta"><span>作者：${esc(a.author)}</span><button class="btn sm ghost" data-like="${a.id}">♥ ${a.likes}</button></div>
-    </div>`).join('')}</div>`;
-  document.querySelectorAll('[data-like]').forEach((b) => b.addEventListener('click', async () => {
-    await api(`/api/culture/articles/${b.dataset.like}/like`, { method: 'POST' });
-    renderCulture();
-  }));
-}
-
-/* ---- 进销存通用表格 ---- */
-async function renderStores() {
-  const rows = await api('/api/stores');
-  $('#content').innerHTML = `<div class="panel"><div class="table-wrap"><table class="tbl">
-    <thead><tr><th>编码</th><th>门店名称</th><th>店长</th><th>联系电话</th><th>地址</th><th>面积㎡</th><th>状态</th></tr></thead>
-    <tbody>${rows.map((r) => `<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td>${esc(r.manager)}</td><td>${esc(r.phone)}</td><td>${esc(r.address)}</td><td>${r.area}</td><td><span class="badge ${r.status === '营业中' ? 'ok' : 'warn'}">${esc(r.status)}</span></td></tr>`).join('')}</tbody>
-  </table></div></div>`;
-}
-async function renderProducts() {
-  const rows = await api('/api/products');
-  $('#content').innerHTML = `<div class="panel"><div class="table-wrap"><table class="tbl">
-    <thead><tr><th>编码</th><th>商品名称</th><th>规格</th><th>单位</th><th>售价</th><th>成本</th><th>库存</th><th>安全库存</th><th>分类</th></tr></thead>
-    <tbody>${rows.map((r) => `<tr><td>${esc(r.code)}</td><td>${esc(r.name)}</td><td>${esc(r.spec)}</td><td>${esc(r.unit)}</td><td>${r.price}</td><td>${r.cost}</td><td>${r.stock}</td><td>${r.safety}</td><td>${esc(r.category)}</td></tr>`).join('')}</tbody>
-  </table></div></div>`;
-}
-async function renderPurchase() {
-  const rows = await api('/api/purchase');
-  $('#content').innerHTML = `<div class="panel"><div class="table-wrap"><table class="tbl">
-    <thead><tr><th>单号</th><th>门店</th><th>供应商</th><th>状态</th><th>金额</th><th>经办人</th><th>备注</th></tr></thead>
-    <tbody>${rows.map((r) => `<tr><td>${esc(r.code)}</td><td>${esc(r.store_name)}</td><td>${esc(r.partner_name)}</td><td><span class="badge gray">${esc(r.status)}</span></td><td>${Number(r.total).toLocaleString()}</td><td>${esc(r.creator)}</td><td>${esc(r.remark)}</td></tr>`).join('')}</tbody>
-  </table></div></div>`;
-}
-async function renderSales() {
-  const rows = await api('/api/sales');
-  $('#content').innerHTML = `<div class="panel"><div class="table-wrap"><table class="tbl">
-    <thead><tr><th>单号</th><th>门店</th><th>客户</th><th>状态</th><th>金额</th><th>经办人</th><th>备注</th></tr></thead>
-    <tbody>${rows.map((r) => `<tr><td>${esc(r.code)}</td><td>${esc(r.store_name)}</td><td>${esc(r.partner_name)}</td><td><span class="badge gray">${esc(r.status)}</span></td><td>${Number(r.total).toLocaleString()}</td><td>${esc(r.creator)}</td><td>${esc(r.remark)}</td></tr>`).join('')}</tbody>
-  </table></div></div>`;
-}
-async function renderInventory() {
-  const rows = await api('/api/stock');
-  $('#content').innerHTML = `<div class="panel"><div class="table-wrap"><table class="tbl">
-    <thead><tr><th>门店</th><th>商品</th><th>类型</th><th>数量</th><th>结存</th><th>备注</th><th>时间</th></tr></thead>
-    <tbody>${rows.map((r) => `<tr><td>${esc(r.store_name)}</td><td>${esc(r.product_name)}</td><td>${esc(r.type)}</td><td>${r.qty}</td><td>${r.balance}</td><td>${esc(r.remark)}</td><td>${esc(r.created_at)}</td></tr>`).join('')}</tbody>
-  </table></div></div>`;
-}
-
-/* ---- 平台管理 ---- */
-async function renderPlatform() {
-  const [emps, partners] = await Promise.all([api('/api/employees'), api('/api/partners')]);
-  $('#content').innerHTML = `
-    <div class="grid-2">
-      <div class="panel"><h3>员工名录（${emps.length}）</h3><div class="table-wrap"><table class="tbl">
-        <thead><tr><th>工号</th><th>姓名</th><th>部门</th><th>岗位</th><th>状态</th></tr></thead>
-        <tbody>${emps.map((e) => `<tr><td>${esc(e.emp_no)}</td><td>${esc(e.name)}</td><td>${esc(e.dept)}</td><td>${esc(e.position)}</td><td>${esc(e.status)}</td></tr>`).join('')}</tbody>
-      </table></div></div>
-      <div class="panel"><h3>往来单位（${partners.length}）</h3><div class="table-wrap"><table class="tbl">
-        <thead><tr><th>编码</th><th>名称</th><th>类型</th><th>联系人</th><th>余额</th></tr></thead>
-        <tbody>${partners.map((p) => `<tr><td>${esc(p.code)}</td><td>${esc(p.name)}</td><td>${p.type === 'customer' ? '客户' : '供应商'}</td><td>${esc(p.contact)}</td><td>${Number(p.balance).toLocaleString()}</td></tr>`).join('')}</tbody>
-      </table></div></div>
-    </div>`;
-}
-
-/* ---- 公司主页（外链公开页） ---- */
-function renderPortal() {
-  $('#content').innerHTML = `<div class="panel">
-    <h3>公司主页</h3>
-    <p style="margin-bottom:12px">对外公开的企业官网主页，无需登录即可访问。</p>
-    <a class="btn primary" href="portal.html" target="_blank">打开公司主页 ↗</a>
-  </div>`;
-}
-
-/* ---------- 助手抽屉 ---------- */
-function bindAI() {
-  $('#ai-open').addEventListener('click', () => $('#ai-drawer').classList.remove('hidden'));
-  $('#ai-close').addEventListener('click', () => $('#ai-drawer').classList.add('hidden'));
-  $('#ai-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const text = $('#ai-text').value.trim();
-    if (!text) return;
-    appendAI('user', text);
-    $('#ai-text').value = '';
-    const data = await api('/api/assistant/chat', { method: 'POST', body: JSON.stringify({ message: text }) });
-    appendAI('assistant', data.reply);
+  audio.addEventListener('timeupdate', () => {
+    $('#curTime').textContent = fmtTime(audio.currentTime);
+    if (!state.dragging && audio.duration) {
+      const p = (audio.currentTime / audio.duration) * 100;
+      $('#progress').value = Math.round(p * 10);
+      $('#progress').style.setProperty('--p', p + '%');
+    }
   });
-}
-function appendAI(role, text) {
-  const box = $('#ai-messages');
-  box.insertAdjacentHTML('beforeend', `<div class="ai-msg ${role}"><div class="bubble">${esc(text)}</div></div>`);
-  box.scrollTop = box.scrollHeight;
-}
+  audio.addEventListener('ended', () => { if (state.queue.length > 1) step(1); });
+  audio.addEventListener('error', () => {
+    if (!audio.src) return;
+    toast('音频加载失败，可能音源链接已失效', true);
+  });
 
-/* ---------- 启动 ---------- */
-$('#login-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  $('#login-msg').textContent = '';
-  try {
-    const data = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ username: $('#login-user').value.trim(), password: $('#login-pass').value }) });
-    state.token = data.token; state.user = data.user;
-    localStorage.setItem('siyu_token', state.token);
-    $('#user-name').textContent = data.user.name;
-    showApp();
-  } catch (err) { $('#login-msg').textContent = err.message; }
-});
+  /* ---------------- 收藏 ---------------- */
+  function renderFavorites(data) {
+    state.favorites = data.items || [];
+    state.favKeys = new Set(state.favorites.map((f) => f.key));
+    $('#favCount').textContent = state.favorites.length;
+    const box = $('#favorites');
+    if (!state.favorites.length) {
+      box.innerHTML = '<p class="muted small">还没有收藏，点歌曲右侧的星标即可加入。</p>';
+      return;
+    }
+    box.innerHTML = '';
+    state.favorites.forEach((f) => {
+      const el = document.createElement('div');
+      el.className = 'fav-item';
+      el.innerHTML = `
+        <div class="cover">${f.cover ? `<img src="${esc(f.cover)}" alt="">` : '♪'}</div>
+        <div>
+          <div class="t">${esc(f.name)}</div>
+          <div class="s">${esc(f.singers)} · ${esc(f.source_name)}</div>
+        </div>
+        <button class="fav-del" title="取消收藏">×</button>`;
+      const img = el.querySelector('img');
+      if (img) img.addEventListener('error', () => img.remove());
+      el.querySelector('.fav-del').addEventListener('click', async (e) => {
+        e.stopPropagation();
+        await removeFavorite(f.key);
+      });
+      el.addEventListener('click', () => {
+        $('#searchInput').value = `${f.name} ${f.singers}`;
+        doSearch(`${f.name} ${f.singers}`);
+      });
+      box.appendChild(el);
+    });
+    $$('.song').forEach((row) => {
+      const song = state.songs.find((s) => s.token === row.dataset.token);
+      if (song) row.querySelector('.star').classList.toggle('on', state.favKeys.has(song.fav_key));
+    });
+  }
 
-$('#logout').addEventListener('click', async () => {
-  try { await api('/api/auth/logout', { method: 'POST' }); } catch {}
-  state.token = ''; localStorage.removeItem('siyu_token'); closeSidebar(); showLogin();
-});
-$('#menu-toggle').addEventListener('click', () => {
-  if ($('.sidebar').classList.contains('open')) closeSidebar(); else openSidebar();
-});
-$('#scrim').addEventListener('click', closeSidebar);
+  async function toggleFavorite(song, btn) {
+    try {
+      if (state.favKeys.has(song.fav_key)) {
+        await removeFavorite(song.fav_key);
+        btn.classList.remove('on');
+      } else {
+        const data = await api('/api/favorites', { method: 'POST', body: JSON.stringify({ token: song.token }) });
+        state.favKeys.add(data.key);
+        btn.classList.add('on');
+        toast('已加入收藏');
+        renderFavorites(await api('/api/favorites'));
+      }
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
 
-bindAI();
-const initMod = validModule(location.hash.slice(1));
-if (initMod) state.module = initMod;
-window.addEventListener('hashchange', () => {
-  const m = validModule(location.hash.slice(1));
-  if (m && m !== state.module) switchModule(m);
-});
-if (state.token) {
-  api('/api/auth/me').then((u) => { state.user = u; $('#user-name').textContent = u.name; showApp(); }).catch(showLogin);
-} else { showLogin(); }
+  async function removeFavorite(key) {
+    await api(`/api/favorites?key=${encodeURIComponent(key)}`, { method: 'DELETE' });
+    toast('已取消收藏');
+    renderFavorites(await api('/api/favorites'));
+  }
+
+  /* ---------------- 下载 ---------------- */
+  function download(song) {
+    if (!song) return toast('没有可下载的歌曲');
+    if (DEMO) {
+      toast('演示站不提供音频下载，可下载源码在本地部署');
+      return;
+    }
+    toast(`开始下载：${song.singers} - ${song.name}`);
+    const frame = document.createElement('iframe');
+    frame.style.display = 'none';
+    frame.src = `${API_BASE}/api/download?token=${encodeURIComponent(song.token)}`;
+    document.body.appendChild(frame);
+    setTimeout(() => frame.remove(), 30000);
+  }
+
+  function downloadAll() {
+    if (!state.songs.length) return toast('没有可下载的歌曲');
+    toast(`开始批量下载 ${state.songs.length} 首，浏览器可能询问是否允许多文件下载`);
+    state.songs.forEach((song, i) => setTimeout(() => download(song), i * 900));
+  }
+
+  /* ---------------- 最近搜索 ---------------- */
+  async function loadRecent() {
+    try {
+      const data = await api('/api/status');
+      state.recent = data.recent || [];
+      renderRecent();
+    } catch (e) { /* ignore */ }
+  }
+
+  function renderRecent() {
+    const box = $('#recentList');
+    if (!state.recent.length) { box.innerHTML = '<p class="muted small">暂无记录</p>'; return; }
+    box.innerHTML = '';
+    state.recent.forEach((r) => {
+      const el = document.createElement('div');
+      el.className = 'recent-item';
+      const t = new Date((r.created_at || 0) * 1000);
+      const label = `${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+      el.innerHTML = `<span>${esc(r.keyword)}<span class="muted"> · ${r.hits} 首</span></span><time>${label}</time>`;
+      el.addEventListener('click', () => {
+        $('#searchInput').value = r.keyword;
+        doSearch(r.keyword);
+      });
+      box.appendChild(el);
+    });
+  }
+
+  /* ---------------- 进度 / 音量 ---------------- */
+  const progress = $('#progress');
+  progress.addEventListener('input', () => {
+    state.dragging = true;
+    progress.style.setProperty('--p', (progress.value / 10) + '%');
+    if (audio.duration) $('#curTime').textContent = fmtTime((progress.value / 1000) * audio.duration);
+  });
+  progress.addEventListener('change', () => {
+    if (audio.duration) audio.currentTime = (progress.value / 1000) * audio.duration;
+    state.dragging = false;
+  });
+
+  const volume = $('#volume');
+  function restoreVolume() {
+    const v = Number(localStorage.getItem('cxm:volume') || 80);
+    volume.value = v;
+    audio.volume = v / 100;
+    volume.style.setProperty('--p', v + '%');
+  }
+  volume.addEventListener('input', () => {
+    audio.volume = volume.value / 100;
+    volume.style.setProperty('--p', volume.value + '%');
+    localStorage.setItem('cxm:volume', volume.value);
+  });
+
+  /* ---------------- 事件绑定 ---------------- */
+  $('#searchForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    doSearch();
+  });
+  $('#playBtn').addEventListener('click', togglePlay);
+  $('#prevBtn').addEventListener('click', () => step(-1));
+  $('#nextBtn').addEventListener('click', () => step(1));
+  $('#playAllBtn').addEventListener('click', () => playFromList(0));
+  $('#downloadAllBtn').addEventListener('click', downloadAll);
+  $('#downloadBtn').addEventListener('click', () => state.current && download(state.current));
+
+  const loopBtn = $('#loopBtn');
+  const restoreLoop = () => {
+    const on = localStorage.getItem('cxm:loop') === '1';
+    audio.loop = on;
+    loopBtn.classList.toggle('active', on);
+  };
+  loopBtn.addEventListener('click', () => {
+    audio.loop = !audio.loop;
+    localStorage.setItem('cxm:loop', audio.loop ? '1' : '0');
+    loopBtn.classList.toggle('active', audio.loop);
+    toast(audio.loop ? '已开启单曲循环' : '已关闭单曲循环');
+  });
+  restoreLoop();
+
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea') return;
+    if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+    if (e.code === 'ArrowRight' && e.altKey) step(1);
+    if (e.code === 'ArrowLeft' && e.altKey) step(-1);
+  });
+
+  window.addEventListener('beforeunload', () => {
+    // 音量已实时保存，这里无需处理
+  });
+
+  boot();
+})();

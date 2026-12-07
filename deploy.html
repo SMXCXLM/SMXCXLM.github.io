@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#070c16">
+<title>部署指南 · 创薪联盟音乐</title>
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/deploy.css">
+</head>
+<body class="doc-body">
+<div class="bg-glow"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <img src="assets/logo.svg" alt="" class="logo">
+    <div class="brand-text">
+      <strong>创薪联盟音乐</strong>
+      <span>DEPLOY GUIDE</span>
+    </div>
+  </div>
+  <a class="btn" href="index.html">← 返回演示站</a>
+</header>
+
+<main class="doc-wrap">
+  <section class="doc-hero">
+    <a class="crumb" href="index.html">创薪联盟音乐</a>
+    <h1>部署指南</h1>
+    <p>
+      这个站点托管在 GitHub Pages 上，只能放静态文件，<strong>跑不了常驻的 Python 进程</strong>。
+      真实搜歌、试听、下载，需要把基于 musicdl 的 Python 后端跑在能执行代码的地方，再让前端指过去。
+      下面给出三种可用路径，按「要不要长期在线」挑一个即可。
+    </p>
+    <div class="tagline">
+      <span class="pill-tag green">前端：GitHub Pages</span>
+      <span class="pill-tag">后端：Python 3.10+ · musicdl 2.14.2</span>
+      <span class="pill-tag gray">零框架 · Docker 可用</span>
+    </div>
+  </section>
+
+  <section class="doc-section">
+    <h2><span class="num">1</span>先看三种形态</h2>
+    <div class="doc-card">
+      <table class="matrix">
+        <thead>
+          <tr><th>方式</th><th>能力</th><th>适合</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>本地电脑</strong><br><span class="pill-tag gray">Windows / macOS / Linux</span></td>
+            <td>完整：真实搜索、在线试听、下载、收藏持久化</td>
+            <td>自己听歌、局域网内手机访问；电脑关机服务就停</td>
+          </tr>
+          <tr>
+            <td><strong>GitHub Codespaces</strong><br><span class="pill-tag gray">GitHub 官方云端开发环境</span></td>
+            <td>完整，端口可设为 Public 拿到 https 地址</td>
+            <td>临时演示、出门在外；闲置会自动休眠，不适合长期在线</td>
+          </tr>
+          <tr>
+            <td><strong>Render / Railway</strong><br><span class="pill-tag gray">Docker 容器托管</span></td>
+            <td>完整，长期在线，自带 https 域名</td>
+            <td>真正“上线”；免费额度有限，冷启动会慢十几秒</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="doc-section">
+    <h2><span class="num">2</span>把演示站连到你自己的后端</h2>
+    <div class="doc-card">
+      <p>后端跑起来后，把它的地址填在下面（只保存在你这台设备的浏览器里，不会提交到仓库）。留空即恢复演示数据。</p>
+      <div class="connect-box">
+        <input id="apiInput" type="url" placeholder="https://xxxx-9100.app.github.dev 或 https://xxx.onrender.com 或 http://127.0.0.1:9100">
+        <button class="btn-primary" id="saveBtn" type="button">保存并启用</button>
+        <button class="btn-ghost2" id="testBtn" type="button">测试连接</button>
+        <button class="btn-ghost2" id="clearBtn" type="button">清除</button>
+      </div>
+      <div class="connect-state" id="connectState">当前：演示模式（预置数据）</div>
+      <p style="margin-top:10px;color:#7891b0;font-size:12px">
+        注意：本站是 https，后端也必须是 https（Codespaces / Render 自带）。在 https 页面里连 <code class="inline">http://电脑IP:9100</code> 会被浏览器按混合内容拦截；
+        本地开发时请直接打开 <code class="inline">http://127.0.0.1:9100</code> 本体访问。
+      </p>
+    </div>
+  </section>
+
+  <section class="doc-section">
+    <h2><span class="num">3</span>方案 A：Windows 本地部署（推荐自用）</h2>
+    <div class="doc-card">
+      <ol>
+        <li>下载源码包：<a href="downloads/chuangxin-music-source.zip" style="color:#8ff3d4">chuangxin-music-source.zip</a>，解压到任意目录。</li>
+        <li>安装 <a href="https://www.python.org/downloads/" target="_blank" rel="noopener" style="color:#8ff3d4">Python 3.10+</a>，安装时务必勾选 <code class="inline">Add python.exe to PATH</code>。</li>
+        <li>双击目录里的 <code class="inline">start-windows.bat</code>。脚本会自动建 <code class="inline">.venv</code>、装 <code class="inline">musicdl</code>，然后启动服务并打开浏览器。</li>
+        <li>看到 <code class="inline">http://127.0.0.1:9100</code> 就是真实版界面，搜索、试听、下载都可用。</li>
+        <li>同网段手机访问：<code class="inline">http://电脑局域网IP:9100</code>，Windows 防火墙弹窗选「允许」。</li>
+      </ol>
+      <pre class="code"><span class="c"># 也可以手动跑</span>
+cd chuangxin-music
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\python server.py</pre>
+    </div>
+  </section>
+
+  <section class="doc-section">
+    <h2><span class="num">4</span>方案 B：在 GitHub Codespaces 跑后端</h2>
+    <div class="doc-card">
+      <p>本仓库的 <code class="inline">backend/</code> 目录就是后端源码，可以直接用 Codespaces 启动，拿到一个公网 https 地址。</p>
+      <ol>
+        <li>仓库页点 <strong>Code → Codespaces → Create codespace on main</strong>。</li>
+        <li>终端里执行：</li>
+      </ol>
+      <pre class="code">cd backend
+pip install -r requirements.txt
+python server.py</pre>
+      <ol start="3">
+        <li>打开底部 <strong>PORTS</strong> 面板，找到 <code class="inline">9100</code>，右键 → <strong>Port Visibility → Public</strong>。</li>
+        <li>复制形如 <code class="inline">https://xxx-9100.app.github.dev</code> 的地址。</li>
+        <li>粘贴到上面第 2 步的输入框，保存后返回演示站，就是真实搜歌界面了。</li>
+      </ol>
+      <p style="color:#8a7256">Codespace 闲置 30 分钟会自动停止，重新打开地址会变；长期在线请用方案 C。</p>
+    </div>
+  </section>
+
+  <section class="doc-section">
+    <h2><span class="num">5</span>方案 C：Render 长期在线</h2>
+    <div class="doc-card">
+      <p>仓库根目录已带 <code class="inline">Dockerfile</code> 与 <code class="inline">render.yaml</code>，构建出来就是一个常驻的 Python 服务。</p>
+      <ol>
+        <li>注册 <a href="https://render.com" target="_blank" rel="noopener" style="color:#8ff3d4">render.com</a>，New → <strong>Web Service</strong>，连接这个 GitHub 仓库。</li>
+        <li>Language 选 <strong>Docker</strong>，Dockerfile 路径 <code class="inline">./Dockerfile</code>，Plan 选 Free。</li>
+        <li>点 Deploy，等待构建完成，得到 <code class="inline">https://xxx.onrender.com</code>。</li>
+        <li>把地址填进第 2 步的输入框即可。</li>
+      </ol>
+      <p style="color:#8a7256">免费实例 15 分钟无请求会休眠，首次访问需要冷启动十几秒；跨域已默认放开（<code class="inline">CXMUSIC_CORS=*</code>）。</p>
+    </div>
+  </section>
+
+  <section class="doc-section">
+    <h2><span class="num">6</span>下载与自建</h2>
+    <div class="doc-card">
+      <p>源码包含：Python 后端（搜索 / 音频流式代理 / 下载 / 歌词 / 收藏）、静态前端、Linux 一键部署、Windows 启动脚本、Docker 与 Codespaces 配置。</p>
+      <div class="download-row">
+        <a class="download-btn" href="downloads/chuangxin-music-source.zip" download>
+          <svg viewBox="0 0 24 24" width="18" height="18" style="stroke:#05202a;fill:none;stroke-width:1.8"><path d="M12 3v12M6 11l6 4 6-4M4 20h16"/></svg>
+          下载源码包（约 31 KB）
+        </a>
+        <a class="btn" href="https://github.com/SMXCXLM/SMXCXLM.github.io" target="_blank" rel="noopener">查看 GitHub 仓库</a>
+      </div>
+      <p style="margin-top:14px">后端接口：<code class="inline">/api/search</code>、<code class="inline">/api/stream</code>、<code class="inline">/api/download</code>、<code class="inline">/api/lyric</code>、<code class="inline">/api/favorites</code>，已支持 CORS 与 Range 分段。</p>
+    </div>
+  </section>
+
+  <footer class="doc-footer">
+    本演示站与后端均基于开源项目 musicdl（PolyForm Noncommercial 1.0.0），仅供学习与个人自用，请遵守各音乐平台版权协议，不要商用或传播下载内容。
+  </footer>
+</main>
+
+<script>
+(function () {
+  var input = document.getElementById('apiInput');
+  var stateEl = document.getElementById('connectState');
+  var KEY = 'cxm:apiBase';
+
+  function normalize(v) { return (v || '').trim().replace(/\/+$/, ''); }
+  function refresh() {
+    var base = normalize(localStorage.getItem(KEY) || '');
+    input.value = base;
+    if (base) {
+      stateEl.className = 'connect-state ok';
+      stateEl.textContent = '当前：已连接 ' + base + '（刷新演示站生效）';
+    } else {
+      stateEl.className = 'connect-state';
+      stateEl.textContent = '当前：演示模式（预置数据）';
+    }
+  }
+  function setState(cls, text) { stateEl.className = 'connect-state ' + (cls || ''); stateEl.textContent = text; }
+
+  document.getElementById('saveBtn').addEventListener('click', function () {
+    var v = normalize(input.value);
+    if (!v) { localStorage.removeItem(KEY); refresh(); return; }
+    if (!/^https?:\/\//i.test(v)) { setState('err', '地址要以 http:// 或 https:// 开头'); return; }
+    localStorage.setItem(KEY, v);
+    setState('ok', '已保存：' + v + '，返回演示站刷新后生效');
+  });
+
+  document.getElementById('clearBtn').addEventListener('click', function () {
+    localStorage.removeItem(KEY);
+    input.value = '';
+    refresh();
+  });
+
+  document.getElementById('testBtn').addEventListener('click', function () {
+    var v = normalize(input.value || localStorage.getItem(KEY) || '');
+    if (!v) { setState('err', '先填一个后端地址，例如 https://xxx-9100.app.github.dev'); return; }
+    setState('', '正在连接 ' + v + ' …');
+    fetch(v + '/api/status', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || d.ok !== true) throw new Error((d && d.error) || '返回异常');
+        setState('ok', '连接成功：musicdl ' + d.musicdl + '，收藏 ' + (d.favorites || 0) + ' 首');
+      })
+      .catch(function (e) { setState('err', '连接失败：' + e.message + '（检查地址、CORS 或服务是否在运行）'); });
+  });
+
+  refresh();
+})();
+</script>
+</body>
+</html>

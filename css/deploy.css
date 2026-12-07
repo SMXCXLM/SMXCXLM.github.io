@@ -1,0 +1,69 @@
+/* 部署指南页 */
+body.doc-body { padding-bottom: 60px; }
+.doc-wrap { max-width: 980px; margin: 0 auto; padding: 32px clamp(16px, 4vw, 32px) 0; position: relative; z-index: 1; }
+.doc-hero h1 { font-size: clamp(26px, 4vw, 36px); margin: 8px 0 10px; letter-spacing: .5px; }
+.doc-hero p { color: var(--muted); font-size: 14px; line-height: 1.9; margin: 0; max-width: 760px; }
+.crumb { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); text-decoration: none; }
+.crumb:hover { color: var(--accent); }
+.doc-section { margin-top: 34px; }
+.doc-section h2 { font-size: 19px; margin: 0 0 14px; display: flex; align-items: center; gap: 10px; }
+.doc-section h2 .num {
+  width: 26px; height: 26px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(46, 230, 168, .14); color: var(--accent); font-size: 13px; font-weight: 700;
+}
+.doc-card {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px;
+}
+.doc-card + .doc-card { margin-top: 12px; }
+.doc-card h3 { margin: 0 0 8px; font-size: 15px; }
+.doc-card p, .doc-card li { color: #a9bdd8; font-size: 13.5px; line-height: 1.85; }
+.doc-card ul, .doc-card ol { margin: 8px 0 0; padding-left: 20px; }
+.tagline { display: inline-flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.pill-tag {
+  font-size: 11px; padding: 3px 9px; border-radius: 999px;
+  background: rgba(58, 168, 255, .12); color: #9ccfff; border: 1px solid rgba(58, 168, 255, .25);
+}
+.pill-tag.green { background: rgba(46, 230, 168, .12); color: #8ff3d4; border-color: rgba(46, 230, 168, .3); }
+.pill-tag.gray { background: rgba(255, 255, 255, .05); color: #93a9c6; border-color: var(--line); }
+table.matrix { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 13px; }
+table.matrix th, table.matrix td { border-bottom: 1px solid var(--line); padding: 11px 10px; text-align: left; vertical-align: top; }
+table.matrix th { color: #cfe0f5; font-weight: 600; background: rgba(255, 255, 255, .03); }
+table.matrix td { color: #a9bdd8; }
+table.matrix td strong { color: var(--text); }
+code.inline { background: rgba(255, 255, 255, .07); border-radius: 5px; padding: 1px 6px; font-size: 12px; color: #c6e7ff; }
+pre.code {
+  background: #050a13; border: 1px solid var(--line); border-radius: 12px;
+  padding: 14px 16px; overflow: auto; font-size: 12.5px; line-height: 1.75; color: #c8dcf3; margin: 10px 0 0;
+}
+pre.code .c { color: #5f7a9c; }
+.connect-box { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.connect-box input {
+  flex: 1 1 320px; min-width: 0; background: rgba(4, 9, 18, .8); border: 1px solid var(--line);
+  border-radius: 10px; padding: 11px 14px; color: var(--text); font-size: 13px; outline: 0;
+}
+.connect-box input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(46, 230, 168, .12); }
+.btn-primary {
+  border: 0; border-radius: 10px; padding: 11px 20px; cursor: pointer; font-weight: 600; font-size: 13px;
+  background: linear-gradient(135deg, var(--accent), #17c9a8); color: #04231c;
+}
+.btn-ghost2 {
+  border: 1px solid var(--line); border-radius: 10px; padding: 11px 18px; cursor: pointer;
+  background: transparent; color: #b9cbe3; font-size: 13px;
+}
+.btn-ghost2:hover { border-color: rgba(46, 230, 168, .4); color: #d9fff2; }
+.connect-state { margin-top: 10px; font-size: 12.5px; color: var(--muted); min-height: 20px; }
+.connect-state.ok { color: #8ff3d4; }
+.connect-state.err { color: #ffb0b0; }
+.download-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 14px; }
+.download-btn {
+  display: inline-flex; align-items: center; gap: 10px; text-decoration: none;
+  padding: 12px 20px; border-radius: 12px; font-size: 13.5px; font-weight: 600;
+  background: linear-gradient(135deg, #3aa8ff, #2ee6a8); color: #05202a;
+}
+.download-btn:hover { filter: brightness(1.06); }
+.doc-footer { margin: 46px 0 0; padding-top: 18px; border-top: 1px solid var(--line); color: #5f7595; font-size: 12px; line-height: 1.9; }
+.doc-body .topbar .server-state { display: none; }
+@media (max-width: 760px) {
+  .doc-wrap { padding-top: 20px; }
+  table.matrix th:nth-child(3), table.matrix td:nth-child(3) { display: none; }
+}

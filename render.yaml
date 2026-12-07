@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: chuangxin-music
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/status
+    envVars:
+      - key: CXMUSIC_CORS
+        value: "*"
