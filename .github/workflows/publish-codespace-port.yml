@@ -23,6 +23,9 @@ jobs:
         run: |
           set -e
           gh --version
+          echo "token length: ${#GH_TOKEN}"
+          printf '%s' "$GH_TOKEN" | tail -c 6 | od -An -tx1
+          gh api /user --jq .login
           gh codespace ports visibility "${PORT}:public" -c "$CS"
           echo '--- ports ---'
           gh codespace ports -c "$CS"
