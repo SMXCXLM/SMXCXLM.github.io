@@ -19,7 +19,7 @@
   };
 
   const API_BASE = (window.CXM_CONFIG && window.CXM_CONFIG.apiBase) || '';
-  const DEMO = !!(window.CXM_DEMO || (window.CXM_CONFIG && window.CXM_CONFIG.demo));
+  let DEMO = !!(window.CXM_DEMO || (window.CXM_CONFIG && window.CXM_CONFIG.demo));
   const audio = $('#audio');
   const listEl = $('#songList');
   const emptyEl = $('#emptyState');
@@ -58,6 +58,12 @@
   }
 
   /* ---------------- 服务状态 & 音源 ---------------- */
+  function markOnline() {
+    const bar = $('.demo-bar');
+    if (!bar) return;
+    bar.innerHTML = '<span class="demo-dot"></span>已连接在线后端 · 实时搜索、试听与下载可用 <a href="deploy.html">后端说明 →</a>';
+  }
+
   async function boot() {
     try {
       const data = await api('/api/status');
@@ -70,7 +76,15 @@
       state.recent = data.recent || [];
       renderRecent();
       if (!data.musicdl_ok) toast('后端未安装 musicdl，搜索不可用', true);
+      markOnline();
     } catch (err) {
+      if (!DEMO && window.CXM_STATIC_API) {
+        DEMO = true;
+        window.CXM_DEMO = true;
+        if (window.CXM_CONFIG) window.CXM_CONFIG.demo = true;
+        toast('在线后端暂时连不上，已切换到演示数据');
+        return boot();
+      }
       const dot = $('#serverState .dot');
       dot.classList.add('err');
       $('#serverState span').textContent = '服务未响应';
