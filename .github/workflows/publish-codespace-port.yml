@@ -1,0 +1,26 @@
+name: publish-codespace-port
+
+on:
+  workflow_dispatch:
+    inputs:
+      codespace:
+        description: Codespace 名称
+        required: true
+      port:
+        description: 端口
+        required: false
+        default: "9100"
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 将端口设为公开
+        env:
+          GH_TOKEN: ${{ secrets.CS_TOKEN }}
+          CS: ${{ inputs.codespace }}
+          PORT: ${{ inputs.port }}
+        run: |
+          set -e
+          gh codespace ports visibility "${PORT}:public" -c "$CS"
+          gh codespace ports -c "$CS"
